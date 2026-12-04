@@ -1,5 +1,5 @@
 // 公式サイト(shimonite.com)のアーティスト写真。Wix の画像配信から直接読み込む(リポジトリには画像を置かない)
-// 値は static.wixstatic.com/media/ のファイルID
+// 値は static.wixstatic.com/media/ のファイルID。公式に写真が無いものは https:// から始まる URL をそのまま書く
 const ARTIST_IMAGES = {"藤澤信次郎（浪漫革命）":"5ca89a_f58b4c5831c647ba990b5d806ac9dd4c~mv2.jpg",
 "大比良瑞希":"5ca89a_094d541cad354cb6923293d5fc166c77~mv2.jpg",
 "小西康陽":"5ca89a_6356cfa2d79a4944acaecac764fc92a6~mv2.jpg",
@@ -192,4 +192,10 @@ const ARTIST_IMAGES = {"藤澤信次郎（浪漫革命）":"5ca89a_f58b4c5831c64
 "内藤さち（kurayamisaka）":"5ca89a_c88232699fb94301af8f0914be049c13~mv2.jpeg",
 "京英一（雪国）":"5ca89a_8cd6dee5082a494394e9881ff449f745~mv2.jpg",
 "白井竣馬 Arakezuri（渋谷大演会）":"5ca89a_19437ff41b7c42c3926185df0a9d9f39~mv2.jpg",
-"Ryu（Ryu Matsuyama）":"5ca89a_0db97492ee78454b8adc35390312f97d~mv2.jpg"};
+"Ryu（Ryu Matsuyama）":"5ca89a_0db97492ee78454b8adc35390312f97d~mv2.jpg",
+// 公式サイトに写真なし。キングレコードのニュース記事の写真
+"QUINCAMPOIX":"https://news.kingrecords.co.jp/wp/wp-content/uploads/2025/09/hhhhh-681x1024.jpg",
+// 公式サイトに写真なし。音楽ナタリーの記事の写真(表示用に幅480で取得)
+"忘れらんねえよ":"https://ogre.natalie.mu/media/news/music/2025/1224/wasureranneyo_art202512.jpg?imwidth=480&imdensity=1&impolicy=hq",
+// 公式サイトに写真なし。Amazon の商品画像
+"暴動クラブ":"https://m.media-amazon.com/images/I/51jcjO6EPZL._SL500_.jpg"};

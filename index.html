@@ -89,7 +89,7 @@
   .ctl select.b1, .ctl select.b2, .ctl select.b4, .ctl select.b5 { color: #fff; border-color: transparent; }
   .ctl select.b3 { color: #222; border-color: transparent; }
   .ctl .go-btn.on { background: var(--route); color: #fff; border-color: transparent; }
-  .step { position: relative; grid-template-columns: 28px 1fr 32px !important; cursor: pointer; }
+  .step { position: relative; grid-template-columns: 28px 44px 1fr 32px !important; cursor: pointer; }
   .edit-btn { align-self: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: #333; font-size: 15px; padding: 0; }
   .step .warn, .walk .warn { color: #c0392b; }
   .search { padding: 10px 16px 6px; position: sticky; top: -4px; background: var(--sheet-bg); z-index: 1; }
@@ -228,6 +228,12 @@
     padding: 7px 16px; font-size: 14px;
   }
   .row .t { font-variant-numeric: tabular-nums; color: var(--sub); font-size: 12px; }
+  /* アーティスト写真のサムネイル(写真が無ければ頭文字) */
+  .thumb { position: relative; display: block; width: 56px; height: 56px; margin-top: 4px; border-radius: 8px; overflow: hidden; background: #9aa0aa; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb .ini { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 18px; font-weight: 800; }
+  .step .thumb { width: 44px; height: 44px; margin-top: 0; }
+  .dbg .thumb { width: 64px; height: 64px; margin: 0 0 8px; }
   .row .cm { font-size: 10px; color: var(--sub); font-weight: 600; margin-right: 3px; }
   .row.ev .n { color: var(--sub); }
   .row.in-route { background: #eaf2fd; }
@@ -253,7 +259,7 @@
   .step .t { font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums; }
   .step .a { font-weight: 700; }
   .step .m { font-size: 11px; color: var(--sub); margin-top: 2px; }
-  .walk { font-size: 11px; color: var(--sub); padding: 0 16px 0 54px; }
+  .walk { font-size: 11px; color: var(--sub); padding: 0 16px 0 108px; }
   .prof { display: block; font-size: 12px; font-weight: 400; color: #444; line-height: 1.5; margin-top: 3px; }
   .prof.none { color: var(--sub); }
   .prof .warn { color: #b26a00; font-size: 10px; }
@@ -661,12 +667,18 @@ function ctl(venue, a) {
   return `<span class="ctl"><select class="pri${p ? " b" + p : ""}" data-n="${esc(a.n)}" aria-label="優先度">${opts}</select>` +
     `<button type="button" class="go-btn${on ? " on" : ""}" data-v="${esc(venue)}" data-n="${esc(a.n)}">${on ? "✓ ルート" : "＋ ルート"}</button></span>`;
 }
+const imgUrl = id => /^https?:\/\//.test(id) ? id : `https://static.wixstatic.com/media/${id}/v1/fill/w_240,h_240,al_c,q_80,enc_auto/a.jpg`;
+function thumbHtml(name) {
+  const id = (typeof ARTIST_IMAGES !== "undefined") && ARTIST_IMAGES[name];
+  return `<span class="thumb">${id ? `<img src="${imgUrl(id)}" alt="" loading="lazy" decoding="async">`
+    : `<span class="ini">${esc([...name.replace(/^THE ?/i, "")][0] || "?")}</span>`}</span>`;
+}
 function actRow(venue, a, extra) {
   const t = nowMin();
   const cls = ["row", a.c ? "comedy" : "", a.ev ? "ev" : "",
     t != null && toMin(a.s) <= t && t < toMin(a.e) ? "now" : "",
     inRoute(venue, a.n) ? "in-route" : ""].join(" ");
-  return `<div class="${cls}"><span class="t">${a.s}–${a.e}</span>` +
+  return `<div class="${cls}"><span class="t">${a.s}–${a.e}${a.ev ? "" : thumbHtml(a.n)}</span>` +
     `<span class="n">${a.c ? `<span class="cm">${esc(COMEDY)}</span>` : ""}${esc(a.n)}${a.note ? `<span class="note">${esc(a.note)}</span>` : ""}` +
     `${extra ? `<span class="note">${esc(extra)}</span>` : ""}${ctl(venue, a)}${a.c || a.ev ? "" : profHtml(a.n)}</span></div>`;
 }
@@ -738,7 +750,7 @@ function showRouteList() {
     if (!r.a) warn.push("タイムテーブルに見当たらない");
     const custom = r.a && (r.s !== r.a.s || r.e !== r.a.e) ? `(本来 ${r.a.s}–${r.a.e})` : "";
     html += `<div class="step" data-pin="${pin ? pin.i : ""}">` +
-      `<span class="num">${k + 1}</span><span><div class="t">${r.s}–${r.e}${custom}　${esc(r.venue)}</div>` +
+      `<span class="num">${k + 1}</span>${thumbHtml(r.act)}<span><div class="t">${r.s}–${r.e}${custom}　${esc(r.venue)}</div>` +
       `<div class="a">${esc(r.act)}${badge(r.act)}</div>${r.memo ? `<div class="m">${esc(r.memo)}</div>` : ""}` +
       `${warn.length ? `<div class="m warn">${esc(warn.join(" / "))}</div>` : ""}</span>` +
       `<button type="button" class="edit-btn" data-k="${k}" aria-label="編集">✎</button></div>`;
@@ -758,7 +770,7 @@ function showRouteList() {
 }
 function showStepEdit(k) {
   const r = ROUTE[k];
-  const html = `<div class="dbg">
+  const html = `<div class="dbg">${thumbHtml(r.act)}
     <div style="font-weight:800">${esc(r.act)} <span class="note">${esc(r.venue)}${r.a ? ` 本来 ${r.a.s}–${r.a.e}` : ""}</span></div>
     <p>途中参加・途中抜けするなら、実際に見る時間に変えてください。</p>
     <div class="btns"><input type="time" id="ed-s" value="${r.s}" step="60"> – <input type="time" id="ed-e" value="${r.e}" step="60"></div>
@@ -807,7 +819,6 @@ const ARTISTS = (() => {
 })();
 const picker = document.getElementById("picker"), pkGrid = document.getElementById("pk-grid");
 let pkFilter = "all", pkOrder = "time", pkQuery = "";
-const imgUrl = id => `https://static.wixstatic.com/media/${id}/v1/fill/w_240,h_240,al_c,q_80,enc_auto/a.jpg`;
 function cardHtml(x) {
   const p = WANT[x.n] || 0, id = (typeof ARTIST_IMAGES !== "undefined") && ARTIST_IMAGES[x.n];
   const ph = id ? `<img src="${imgUrl(id)}" alt="" loading="lazy" decoding="async">`
@@ -1021,7 +1032,8 @@ function hitPin(x, y) {
   }
   return best;
 }
-map.on("click", e => { const p = hitPin(e.containerPoint.x, e.containerPoint.y); if (p) showVenue(p); });
+// ピンをタップしたらその会場を開き、ピン以外(シートの外)をタップしたらシートを閉じる。ドラッグでは click は来ない
+map.on("click", e => { const p = hitPin(e.containerPoint.x, e.containerPoint.y); if (p) showVenue(p); else closeSheet(); });
 
 // iOS Safari のページ自体のピンチ拡大を抑止
 document.addEventListener("gesturestart", e => e.preventDefault());
