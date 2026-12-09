@@ -53,12 +53,14 @@
   .label {
     position: absolute; left: 0; top: 0;
     font-size: 11px; font-weight: 700; line-height: 1.25;
-    padding: 2px 5px; border-radius: 4px;
+    padding: 3px 6px; border-radius: 6px;
     background: var(--label-bg); white-space: nowrap;
-    box-shadow: 0 1px 2px rgba(0,0,0,.25);
+    box-shadow: 0 1px 3px rgba(0,0,0,.3);
   }
+  /* 吹き出しのしっぽ(ラベルと同じ色で、会場のドットを指す) */
+  .tail { stroke: rgba(0,0,0,.28); stroke-width: 1; stroke-linejoin: round; }
   .label .steps { color: #fff; background: var(--route); margin-left: 4px; padding: 0 4px; border-radius: 3px; font-size: 10px; }
-  .label.dim { color: var(--sub); font-weight: 600; }
+  .label.dim { color: #55555a; font-weight: 600; }
   .live { display: block; font-size: 10px; font-weight: 600; color: #333; line-height: 1.3; }
   .lives { display: block; margin-top: 2px; padding-top: 2px; border-top: 1px solid var(--line); }
   .live .vn { color: var(--sub); margin-right: 3px; }
@@ -129,6 +131,9 @@
   }
   .card .nm { font-weight: 800; font-size: 12px; margin-top: 4px; overflow-wrap: anywhere; }
   .card .tv { color: var(--sub); font-size: 10px; margin-top: 1px; }
+  .card .lk { display: flex; gap: 4px; margin-top: 3px; }
+  .card .lk a { flex: 1; min-width: 0; text-align: center; white-space: nowrap; font-size: 10px; font-weight: 700; padding: 3px 0; border-radius: 999px; border: 1px solid var(--line); text-decoration: none; background: #fff; }
+  .card .lk a.sp { color: #158a3e; } .card .lk a.yt { color: #d4202a; }
   .card .tv .cm { color: #8e44ad; }
   .card select { width: 100%; margin-top: 3px; font: inherit; font-size: 11px; font-weight: 700; padding: 3px 6px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: #333; -webkit-appearance: none; appearance: none; }
   .card select.b1 { background: var(--p1); } .card select.b2 { background: var(--p2); } .card select.b3 { background: var(--p3); }
@@ -148,6 +153,10 @@
   .dbg button { font: inherit; font-size: 13px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: #f6f6f8; color: #222; }
   .dbg button.go { background: var(--route); color: #fff; border-color: transparent; }
   .dbg p { color: var(--sub); font-size: 11px; margin: 10px 0 0; }
+  .ev-link { display: block; padding: 9px 0; border-top: 1px solid var(--line); color: var(--route); text-decoration: none; font-weight: 700; }
+  .ev-link small { color: var(--sub); font-weight: 400; margin-left: 4px; }
+  .ev-link.cur { color: var(--ink); pointer-events: none; }
+  .ev-link.cur::after { content: " (表示中)"; color: var(--sub); font-size: 11px; font-weight: 400; }
   header {
     position: fixed; left: 0; right: 0; top: 0;
     padding: calc(env(safe-area-inset-top) + 8px) 16px 8px;
@@ -213,7 +222,15 @@
   #sheet-head {
     display: flex; align-items: flex-start; gap: 8px;
     padding: 12px 16px 8px; border-bottom: 1px solid var(--line);
+    border-radius: 14px 14px 0 0;
   }
+  #sheet-head.tinted #sheet-sub { color: #4a4a50; }
+  .tabs { display: flex; gap: 6px; padding: 8px 16px; position: sticky; top: -4px; z-index: 1; background: var(--sheet-bg); border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .tabs button { flex: 1 1 0; min-width: 0; font: inherit; font-size: 13px; font-weight: 700; padding: 6px 10px; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tabs button.on { background: var(--ink); color: #fff; border-color: transparent; }
+  .tabs button .nw { display: block; font-size: 10px; font-weight: 600; opacity: .8; overflow: hidden; text-overflow: ellipsis; }
+  .step.now { background: #fdecea; }
+  .step.now .t::before { content: "● "; color: #e53935; }
   #sheet-title { font-size: 16px; font-weight: 800; }
   #sheet-sub { font-size: 11px; color: var(--sub); margin-top: 2px; }
   #sheet-close {
@@ -317,10 +334,17 @@
 <script src="venues.js"></script>
 <script src="events/list.js"></script>
 <script>
-// ?e=イベントID のデータを読み込む(既定は一覧の先頭)
+// ?e=イベントID のデータを読み込む。省略時は、これからのイベントで一番近いもの(無ければ一番新しいもの)
 (() => {
   const m = location.search.match(/[?&]e=([a-z0-9_-]+)/);
-  const id = m ? m[1] : EVENT_LIST[0].id;
+  let id = m && m[1];
+  // ?e= の無い古い共有リンク(#p=)は、そのころ唯一だったイベントへ
+  if (!id && /^#p=/.test(location.hash) && typeof LEGACY_EVENT !== "undefined") id = LEGACY_EVENT;
+  if (!id) {
+    const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); // JST
+    const byDate = [...EVENT_LIST].sort((a, b) => a.date.localeCompare(b.date));
+    id = (byDate.find(e => e.date >= today) || byDate[byDate.length - 1]).id;
+  }
   for (const f of ["event", "timetable", "profiles", "images"])
     document.write(`<script src="events/${id}/${f}.js"><\/script>`);
 })();
@@ -334,7 +358,7 @@ document.title = `${EVENT.title} 会場マップ`;
 document.getElementById("ev-title").textContent = `${EVENT.title} 会場マップ`;
 document.getElementById("pk-credit").textContent = EVENT.imageCredit || "公式サイト";
 document.getElementById("pk-credit").href = EVENT.site || "#";
-const SHARE_BASE = location.origin + location.pathname + (EVENT.id === EVENT_LIST[0].id ? "" : `?e=${EVENT.id}`);
+const SHARE_BASE = location.origin + location.pathname + `?e=${EVENT.id}`;
 // タイムテーブルの会場名を台帳(venues.js)とイベント独自会場に照らし合わせ、同じ建物はまとめる
 const vnorm = t => t.normalize("NFKC").toLowerCase().replace(/[\s・]/g, "");
 const VENUES = (() => {
@@ -405,10 +429,14 @@ const pins = VENUES.map((v, i) => {
   const dot = document.createElement("div");
   const label = document.createElement("div");
   pinLayer.append(dot, label);
-  const line = document.createElementNS(SVGNS, "line");
-  line.setAttribute("stroke", "#555"); line.setAttribute("stroke-width", "1");
-  svg.appendChild(line);
-  return { i, v, lat: v.lat, lon: v.lon, sx: 0, sy: 0, dot, label, line, steps: [], want: false, w: 0, h: 0, rect: null, rank: 2 };
+  // 会場ごとのパステル色(黄金角で色相をずらし、近い番号どうしでも色が離れるようにする)
+  const hue = Math.round(i * 137.508 + 200) % 360;
+  const color = `hsl(${hue} 80% 86%)`;
+  label.style.background = color;
+  const tail = document.createElementNS(SVGNS, "polygon");
+  tail.setAttribute("class", "tail"); tail.setAttribute("fill", color);
+  svg.appendChild(tail);
+  return { i, v, lat: v.lat, lon: v.lon, sx: 0, sy: 0, dot, label, tail, color, tab: 0, steps: [], want: false, w: 0, h: 0, rect: null, rank: 2 };
 });
 
 // ルート線(会場間を順に結ぶ)
@@ -573,8 +601,9 @@ function layoutLabels() {
   const placed = [];
   for (const p of order) {
     const q = pts[p.i], w = p.w, h = p.h;
+    // 吹き出しの位置候補: まず真上、次に左右・真下。重なれば少しずつ離す
     const cands = [
-      [10, -h / 2], [-10 - w, -h / 2],
+      [-w / 2, -16 - h], [16, -h / 2], [-16 - w, -h / 2], [-w / 2, 16],
     ];
     for (let k = 1; k <= 9; k++) {
       const d = k * 15;
@@ -596,17 +625,22 @@ function layoutLabels() {
       }
       if (best) break;
     }
-    best = best || { x: q.x + 10, y: q.y - h / 2, w, h };
+    best = best || { x: q.x - w / 2, y: q.y - 16 - h, w, h };
     placed.push(best);
     p.rect = best;
     p.label.style.transform = `translate3d(${best.x}px,${best.y}px,0)`;
     p.dot.style.transform = `translate3d(${q.x}px,${q.y}px,0)`;
-    // ラベルがドットから離れたら引き出し線
+    // 吹き出しのしっぽ: ラベルのいちばんドットに近い辺から、ドットへ向けた三角形
     const ax = Math.min(Math.max(q.x, best.x), best.x + w), ay = Math.min(Math.max(q.y, best.y), best.y + h);
-    const far = Math.hypot(ax - q.x, ay - q.y) > 14;
-    p.line.setAttribute("x1", q.x); p.line.setAttribute("y1", q.y);
-    p.line.setAttribute("x2", ax); p.line.setAttribute("y2", ay);
-    p.line.style.display = far ? "" : "none";
+    const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+    const side = ax === best.x || ax === best.x + w; // 左右の辺から出す
+    const bw = 7;
+    const base = side
+      ? [[ax, clamp(ay - bw, best.y + 2, best.y + h - 2 - bw * 2)], [ax, clamp(ay - bw, best.y + 2, best.y + h - 2 - bw * 2) + bw * 2]]
+      : [[clamp(ax - bw, best.x + 4, best.x + w - 4 - bw * 2), ay], [clamp(ax - bw, best.x + 4, best.x + w - 4 - bw * 2) + bw * 2, ay]];
+    // 辺の内側に少し食い込ませて、ラベルとの継ぎ目を消す
+    const inX = side ? (ax === best.x ? 3 : -3) : 0, inY = side ? 0 : (ay === best.y ? 3 : -3);
+    p.tail.setAttribute("points", `${base[0][0] + inX},${base[0][1] + inY} ${base[1][0] + inX},${base[1][1] + inY} ${q.x},${q.y}`);
   }
   if (me) {
     const q = toScreen(me.lat, me.lon);
@@ -643,11 +677,27 @@ const sheetTitle = document.getElementById("sheet-title");
 const sheetSub = document.getElementById("sheet-sub");
 const sheetBody = document.getElementById("sheet-body");
 let sheetRefresh = null; // 見たい/ルートを変えたときに今のシートを描き直す関数
-function openSheet(title, sub, html, refresh) {
+const sheetHead = document.getElementById("sheet-head");
+// opts.color: 見出しの色(会場の色)、opts.focus: 開いたら今の時刻のアクトまでスクロール
+function openSheet(title, sub, html, refresh, opts = {}) {
   sheetRefresh = refresh || null;
   sheetTitle.textContent = title; sheetSub.textContent = sub; sheetBody.innerHTML = html;
+  sheetHead.style.background = opts.color || "";
+  sheetHead.classList.toggle("tinted", !!opts.color);
   sheetBody.scrollTop = 0;
   sheet.classList.add("open"); sheet.setAttribute("aria-hidden", "false");
+  if (opts.focus) focusNow(opts.focus === true ? "[data-s]" : opts.focus);
+}
+// data-s / data-e を持つ行のうち、今やっているもの(無ければ次に始まるもの)を一覧の上に出す
+function focusNow(sel) {
+  const t = nowMin();
+  if (t == null) return;
+  const els = [...sheetBody.querySelectorAll(sel)];
+  const el = els.find(e => toMin(e.dataset.s) <= t && t < toMin(e.dataset.e)) || els.find(e => toMin(e.dataset.s) >= t);
+  if (!el) return;
+  const sticky = sheetBody.querySelector(".search, .tabs");
+  const off = (sticky ? sticky.offsetHeight : 0) + 4;
+  sheetBody.scrollTop = el.getBoundingClientRect().top - sheetBody.getBoundingClientRect().top + sheetBody.scrollTop - off;
 }
 function redraw(fn) { const st = sheetBody.scrollTop; fn(); sheetBody.scrollTop = st; }
 function closeSheet() { sheetRefresh = null; sheet.classList.remove("open"); sheet.setAttribute("aria-hidden", "true"); }
@@ -678,20 +728,25 @@ function actRow(venue, a, extra) {
   const cls = ["row", a.c ? "comedy" : "", a.ev ? "ev" : "",
     t != null && toMin(a.s) <= t && t < toMin(a.e) ? "now" : "",
     inRoute(venue, a.n) ? "in-route" : ""].join(" ");
-  return `<div class="${cls}"><span class="t">${a.s}–${a.e}${a.ev ? "" : thumbHtml(a.n)}</span>` +
+  return `<div class="${cls}" data-s="${a.s}" data-e="${a.e}"><span class="t">${a.s}–${a.e}${a.ev ? "" : thumbHtml(a.n)}</span>` +
     `<span class="n">${a.c ? `<span class="cm">${esc(COMEDY)}</span>` : ""}${esc(a.n)}${a.note ? `<span class="note">${esc(a.note)}</span>` : ""}` +
     `${extra ? `<span class="note">${esc(extra)}</span>` : ""}${ctl(venue, a)}${a.c || a.ev ? "" : profHtml(a.n)}</span></div>`;
 }
 function profHtml(name) {
   const pr = (typeof PROFILES !== "undefined") && PROFILES[name];
-  const q = encodeURIComponent(name.replace(/（.*?）/g, " ") + " バンド");
   let h = "";
   if (pr && pr.p) h = `<span class="prof">${esc(pr.p)}${pr.k ? ' <span class="warn">※出典なし・要確認</span>' : ""}${pr.u ? ' <span class="warn">※同名の別アーティストかも</span>' : ""}</span>`;
   else if (pr) h = `<span class="prof none">ネットに情報がほぼ無し。音源で確認を</span>`;
-  const sq = encodeURIComponent(name.replace(/（.*?）/g, " ").trim());
-  return h + `<span class="links"><a href="https://open.spotify.com/search/${sq}" target="_blank" rel="noopener">♫ Spotify</a>` +
-    `<a href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">▶ YouTube</a>` +
+  const m = mediaUrls(name);
+  return h + `<span class="links"><a href="${m.sp}" target="_blank" rel="noopener">♫ Spotify</a>` +
+    `<a href="${m.yt}" target="_blank" rel="noopener">▶ YouTube</a>` +
     (pr && pr.src ? `<a href="${esc(pr.src)}" target="_blank" rel="noopener">出典</a>` : "") + `</span>`;
+}
+// Spotify / YouTube の検索リンク(括弧内のバンド名などは外す)
+function mediaUrls(name) {
+  const base = name.replace(/（.*?）/g, " ").trim();
+  return { sp: `https://open.spotify.com/search/${encodeURIComponent(base)}`,
+           yt: `https://www.youtube.com/results?search_query=${encodeURIComponent(base + " バンド")}` };
 }
 // ルートの隙間(10分以上)を空き時間とする
 function freeWindows() {
@@ -713,7 +768,7 @@ function showFree() {
     const { prev, next } = w;
     const pv = prev && pins[venueToPin[prev.venue]], nv = next && pins[venueToPin[next.venue]];
     const ws = fmtMin(w.s), we = fmtMin(w.e);
-    html += `<div class="win-head">${ws}–${we}<small>` +
+    html += `<div class="win-head" data-s="${ws}" data-e="${we}">${ws}–${we}<small>` +
       `${prev ? `前: ${esc(prev.act)}(${esc(prev.venue)})` : "最初"}${next ? ` → 次: ${esc(next.act)}(${esc(next.venue)})` : " → 最後"}</small></div>`;
     w.s = ws; w.e = we;
     const items = [];
@@ -728,17 +783,31 @@ function showFree() {
     items.sort((x, y) => x.d - y.d || x.a.s.localeCompare(y.a.s));
     html += items.map(({ venue, a, wk }) => actRow(venue, a, `${venue}${wk ? "・" + wk : ""}`)).join("");
   }
-  openSheet("空き時間に見られるアクト", "ルートの隙間ごと。移動が近い順(前の会場から＋次の会場までの徒歩)", html, () => redraw(showFree));
+  openSheet("空き時間に見られるアクト", "ルートの隙間ごと。移動が近い順(前の会場から＋次の会場までの徒歩)", html, () => redraw(showFree),
+    { focus: ROUTE.length ? "[data-s]" : ".row" }); // ルートが空なら終日が1枠なので、枠の見出しでなくアクトへ
 }
-function showVenue(pin) {
-  const html = pin.v.names.map(n =>
-    `<div class="venue-block">${pin.v.names.length > 1 ? `<div class="venue-name">${esc(n)}</div>` : ""}` +
-    (TIMETABLE[n] || []).map(a => actRow(n, a)).join("") + `</div>`).join("");
-  openSheet(pin.v.names.join(" / "), `${pin.v.full.filter((f, k) => f !== pin.v.names[k]).join(" / ")}${pin.v.full.some((f, k) => f !== pin.v.names[k]) ? "・" : ""}${pin.v.addr}${pin.v.approx ? "(位置は概算)" : ""}`, html, () => redraw(() => showVenue(pin)));
+// tab: 同じ建物に複数の会場があるときに表示する会場の番号(省略時は前回のタブ)。focus: 今のアクトまでスクロール
+let venuePin = null; // いま開いている会場シートのピン
+function showVenue(pin, tab, focus = true) {
+  venuePin = pin;
+  const names = pin.v.names;
+  if (tab != null) pin.tab = tab;
+  const k = Math.min(pin.tab, names.length - 1), n = names[k];
+  const t = nowMin();
+  let html = "";
+  if (names.length > 1) html += `<div class="tabs">` + names.map((m, j) => {
+    const cur = t != null && (TIMETABLE[m] || []).find(a => toMin(a.s) <= t && t < toMin(a.e));
+    return `<button type="button" data-tab="${j}" class="${j === k ? "on" : ""}">${esc(m)}${cur ? `<span class="nw">● ${esc(cur.n)}</span>` : ""}</button>`;
+  }).join("") + `</div>`;
+  html += (TIMETABLE[n] || []).map(a => actRow(n, a)).join("");
+  const full = pin.v.full[k];
+  openSheet(names.join(" / "), `${full !== n ? full + "・" : ""}${pin.v.addr}${pin.v.approx ? "(位置は概算)" : ""}`, html,
+    () => redraw(() => showVenue(pin, null, false)), { color: pin.color, focus });
 }
 function showRouteList() {
   let html = "", prev = null, prevR = null;
   if (!ROUTE.length) html += `<div class="missed">ルートはまだ空です。地図の会場をタップするか、「見たい一覧」で検索して「＋ ルート」を押すと、ここに時間順で並びます。</div>`;
+  const t = nowMin();
   ROUTE.forEach((r, k) => {
     const pin = pins[venueToPin[r.venue]] || null;
     const warn = [];
@@ -749,7 +818,8 @@ function showRouteList() {
     if (prevR && toMin(r.s) < toMin(prevR.e)) warn.push(`前と${toMin(prevR.e) - toMin(r.s)}分被り`);
     if (!r.a) warn.push("タイムテーブルに見当たらない");
     const custom = r.a && (r.s !== r.a.s || r.e !== r.a.e) ? `(本来 ${r.a.s}–${r.a.e})` : "";
-    html += `<div class="step" data-pin="${pin ? pin.i : ""}">` +
+    const now = t != null && toMin(r.s) <= t && t < toMin(r.e);
+    html += `<div class="step${now ? " now" : ""}" data-pin="${pin ? pin.i : ""}" data-s="${r.s}" data-e="${r.e}">` +
       `<span class="num">${k + 1}</span>${thumbHtml(r.act)}<span><div class="t">${r.s}–${r.e}${custom}　${esc(r.venue)}</div>` +
       `<div class="a">${esc(r.act)}${badge(r.act)}</div>${r.memo ? `<div class="m">${esc(r.memo)}</div>` : ""}` +
       `${warn.length ? `<div class="m warn">${esc(warn.join(" / "))}</div>` : ""}</span>` +
@@ -766,7 +836,7 @@ function showRouteList() {
   if (missed.length) html += `<div class="missed">見たいけどルート外: ${esc(missed.join("、"))}</div>`;
   if (absent.length) html += `<div class="missed">タイムテーブルに無い: ${esc(absent.join("、"))}</div>`;
   html += shareHtml();
-  openSheet("巡回ルート", "タップでその会場へ移動・✎で時間とメモを変更", html, () => redraw(showRouteList));
+  openSheet("巡回ルート", "タップでその会場へ移動・✎で時間とメモを変更", html, () => redraw(showRouteList), { focus: true });
 }
 function showStepEdit(k) {
   const r = ROUTE[k];
@@ -802,7 +872,7 @@ function showWantList() {
     `<div class="search"><input type="search" id="want-q" placeholder="バンド名で検索(全${Object.values(TIMETABLE).flat().length}組)" value="${esc(wantQuery)}" autocomplete="off"></div>` +
     `<div id="want-res">${wantResults()}</div>` + shareHtml();
   openSheet("見たい一覧(時間順)", "☆で優先度、＋ ルートで巡回ルートに追加。青背景 = ルートに入っているもの", html,
-    () => { const el = document.getElementById("want-res"); if (el) redraw(() => el.innerHTML = wantResults()); });
+    () => { const el = document.getElementById("want-res"); if (el) redraw(() => el.innerHTML = wantResults()); }, { focus: true });
 }
 
 // ---- アーティスト写真から選ぶ(全画面) ----
@@ -828,6 +898,7 @@ function cardHtml(x) {
     `<button type="button" class="ph" aria-pressed="${p ? "true" : "false"}" aria-label="${esc(x.n)}">${ph}</button>` +
     `<div class="nm">${esc(x.n)}</div>` +
     `<div class="tv">${x.c ? `<span class="cm">${esc(COMEDY)}</span> ` : ""}${x.slots.map(t => `${t.s} ${esc(t.venue)}`).join("<br>")}</div>` +
+    (x.c ? "" : `<div class="lk"><a class="sp" href="${mediaUrls(x.n).sp}" target="_blank" rel="noopener">Spotify</a><a class="yt" href="${mediaUrls(x.n).yt}" target="_blank" rel="noopener">YouTube</a></div>`) +
     (p ? `<select class="pri b${p}" data-n="${esc(x.n)}" aria-label="優先度"><option value="0">外す</option>${opts}</select>` : "") + `</div>`;
 }
 function renderPicker() {
@@ -930,7 +1001,14 @@ function showHelp() {
     ・「空き時間」はルートの隙間に見られるアクトを、移動が近い順に表示<br>
     ・当日は会場ラベルに「● 今」と「次」のアクトが出ます。右下の◎で現在地<br>
     ・入力した内容はこの端末にだけ保存されます。「共有リンクを作る」で別の端末や友だちに渡せます</p>
-    <div class="btns"><button class="go" type="button" data-help="want">見たいバンドを選ぶ</button></div></div>`);
+    <div class="btns"><button class="go" type="button" data-help="want">見たいバンドを選ぶ</button></div></div>` + eventListHtml());
+}
+// ほかのイベントへの切り替え(イベントが2つ以上あるときだけ)
+function eventListHtml() {
+  if (EVENT_LIST.length < 2) return "";
+  const list = [...EVENT_LIST].sort((a, b) => b.date.localeCompare(a.date));
+  return `<div class="dbg share"><div style="font-weight:800;margin-bottom:6px">ほかのイベント</div>` +
+    list.map(e => `<a class="ev-link${e.id === EVENT.id ? " cur" : ""}" href="${location.pathname}?e=${e.id}">${esc(e.title)} <small>${e.date}</small></a>`).join("") + `</div>`;
 }
 sheetBody.addEventListener("click", e => {
   const go = e.target.closest(".go-btn");
@@ -963,6 +1041,8 @@ sheetBody.addEventListener("click", e => {
     return;
   }
   if (e.target.closest("[data-help]") || e.target.closest("[data-picker]")) { openPicker(); return; }
+  const tb = e.target.closest("[data-tab]");
+  if (tb) { if (venuePin) showVenue(venuePin, +tb.dataset.tab); return; }
   const b = e.target.closest(".step");
   if (b && b.dataset.pin !== "") centerOn(pins[+b.dataset.pin]);
 });
@@ -1046,8 +1126,8 @@ document.getElementById("btn-help").addEventListener("click", showHelp);
 if (location.hash === "#route") showRouteList();
 if (location.hash === "#free") showFree();
 if (location.hash.startsWith("#venue=")) {
-  const p = pins[venueToPin[decodeURIComponent(location.hash.slice(7))]];
-  if (p) showVenue(p);
+  const n = decodeURIComponent(location.hash.slice(7)), p = pins[venueToPin[n]];
+  if (p) showVenue(p, p.v.names.indexOf(n));
 }
 </script>
 </body>
