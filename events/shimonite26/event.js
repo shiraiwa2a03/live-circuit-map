@@ -1,4 +1,4 @@
-// イベント情報。timetable.js(必須)・profiles.js・images.js(任意)と同じフォルダに置く
+// イベント情報。timetable.js・profiles.js・images.js(files で指定。省略時は3つとも)と同じフォルダに置く
 const EVENT = {
   id: "shimonite26",
   title: "下北沢にて'26",

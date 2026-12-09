@@ -25,4 +25,27 @@ const VENUE_DB = [
   { id: "shimokita-chikamatsu", name: "下北沢 近松", aliases: ["近松"], addr: "東京都世田谷区北沢2-14-16", lat: 35.65979, lon: 139.667725 },
   { id: "shimokita-chikamichi", name: "下北沢 近道", aliases: ["近道"], bldg: "kitazawa3-31-15", addr: "東京都世田谷区北沢3-31-15", lat: 35.664639, lon: 139.667053 },
   { id: "shimokita-otemae", name: "下北沢 おてまえ", aliases: ["おてまえ"], bldg: "kitazawa3-31-15", addr: "東京都世田谷区北沢3-31-15", lat: 35.664639, lon: 139.667053 },
+
+  // ---- 大阪・心斎橋(アメリカ村) ----
+  { id: "shinsaibashi-sunhall", name: "心斎橋SUNHALL", aliases: ["SUNHALL", "SUN HALL", "心斎橋サンホール"], addr: "大阪府大阪市中央区西心斎橋2-9-28 ビッグステップサウスB2", lat: 34.671062, lon: 135.498245 },
+  { id: "shinsaibashi-anima", name: "LIVE HOUSE ANIMA", aliases: ["ANIMA", "心斎橋ANIMA", "LIVEHOUSE ANIMA"], addr: "大阪府大阪市中央区西心斎橋2-10-21 スパジオビルB1F", lat: 34.671288, lon: 135.498199 },
+  { id: "shinsaibashi-pangea", name: "LIVE HOUSE Pangea", aliases: ["Pangea", "心斎橋Pangea", "パンゲア"], addr: "大阪府大阪市中央区西心斎橋2-10-34 心斎橋ウエスト363ビル1F", lat: 34.671879, lon: 135.498962 },
+  { id: "shinsaibashi-hokage", name: "心斎橋HOKAGE", aliases: ["HOKAGE", "ホカゲ"], addr: "大阪府大阪市中央区西心斎橋2-9-36 カサドマートビルB1F/B2F", lat: 34.671074, lon: 135.4991 },
+  // iiie は住所の出典が1件だけ(飲食店サイト)なので位置は概算扱い
+  { id: "shinsaibashi-iiie", name: "iiie", aliases: ["心斎橋iiie", "イーエ"], addr: "大阪府大阪市中央区西心斎橋2-9-32 ARROW HOTEL B1F", lat: 34.671074, lon: 135.498672, approx: true },
+
+  // ---- 東京・渋谷 ----
+  { id: "shibuya-oeast", name: "Spotify O-EAST", aliases: ["O-EAST", "渋谷O-EAST", "Spotify O-EAST"], bldg: "dogenzaka2-14-8", addr: "東京都渋谷区道玄坂2-14-8 2F", lat: 35.65852, lon: 139.695679 },
+  { id: "shibuya-duo", name: "duo MUSIC EXCHANGE", aliases: ["duo", "duo MUSIC EXCHANGE"], bldg: "dogenzaka2-14-8", addr: "東京都渋谷区道玄坂2-14-8 O-EASTビル 1F", lat: 35.65852, lon: 139.695679 },
+  { id: "shibuya-ocrest", name: "Spotify O-Crest", aliases: ["O-Crest", "渋谷O-Crest", "Spotify O-Crest"], bldg: "dogenzaka2-14-8", addr: "東京都渋谷区道玄坂2-14-8 O-EASTビル 5F", lat: 35.65852, lon: 139.695679 },
+  { id: "shibuya-owest", name: "Spotify O-WEST", aliases: ["O-WEST", "渋谷O-WEST", "Spotify O-WEST"], bldg: "maruyamacho2-3", addr: "東京都渋谷区円山町2-3 2F", lat: 35.658516, lon: 139.695374 },
+  { id: "shibuya-onest", name: "Spotify O-nest", aliases: ["O-nest", "渋谷O-nest", "Spotify O-nest"], bldg: "maruyamacho2-3", addr: "東京都渋谷区円山町2-3 6F", lat: 35.658516, lon: 139.695374 },
+  { id: "shibuya-7thfloor", name: "7thFLOOR", aliases: ["Shibuya 7thFLOOR", "7th FLOOR", "渋谷7thFLOOR"], bldg: "maruyamacho2-3", addr: "東京都渋谷区円山町2-3 7F", lat: 35.658516, lon: 139.695374 },
+  { id: "shibuya-clubasia", name: "clubasia", aliases: ["club asia", "渋谷clubasia"], addr: "東京都渋谷区円山町1-8", lat: 35.658985, lon: 139.695358 },
+  { id: "shibuya-quattro", name: "SHIBUYA CLUB QUATTRO", aliases: ["CLUB QUATTRO", "QUATTRO", "渋谷クアトロ", "渋谷CLUB QUATTRO"], addr: "東京都渋谷区宇田川町3-13 4-5F", lat: 35.662792, lon: 139.698517 },
+  { id: "shibuya-veats", name: "Veats Shibuya", aliases: ["Veats", "ヴィーツシブヤ"], addr: "東京都渋谷区宇田川町33-1 グランド東京渋谷ビル", lat: 35.660648, lon: 139.697617 },
+  { id: "shibuya-www", name: "WWW", aliases: ["渋谷WWW", "WWW Shibuya"], bldg: "udagawa13-17", addr: "東京都渋谷区宇田川町13-17 B1F シネマライズビル", lat: 35.661629, lon: 139.6987 },
+  { id: "shibuya-wwwx", name: "WWW X", aliases: ["WWWX", "渋谷WWW X"], bldg: "udagawa13-17", addr: "東京都渋谷区宇田川町13-17 シネマライズビル2F", lat: 35.661629, lon: 139.6987 },
+  { id: "shibuya-tokio", name: "TOKIO TOKYO", aliases: ["TOKIO", "トキオトウキョウ"], addr: "東京都渋谷区宇田川町3-7 B1F", lat: 35.662491, lon: 139.699127 },
+  { id: "shibuya-fows", name: "SHIBUYA FOWS", aliases: ["FOWS", "渋谷FOWS"], addr: "東京都渋谷区宇田川町12-7 渋谷エメラルドビルB1", lat: 35.661472, lon: 139.698166 },
 ];

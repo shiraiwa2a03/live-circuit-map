@@ -156,6 +156,8 @@
   .dbg button { font: inherit; font-size: 13px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: #f6f6f8; color: #222; }
   .dbg button.go { background: var(--route); color: #fff; border-color: transparent; }
   .dbg p { color: var(--sub); font-size: 11px; margin: 10px 0 0; }
+  #ev-title.switch { pointer-events: auto; cursor: pointer; }
+  #ev-title.switch::after { content: " ▾"; font-size: 11px; opacity: .8; }
   .ev-link { display: block; padding: 9px 0; border-top: 1px solid var(--line); color: var(--route); text-decoration: none; font-weight: 700; }
   .ev-link small { color: var(--sub); font-weight: 400; margin-left: 4px; }
   .ev-link.cur { color: var(--ink); pointer-events: none; }
@@ -348,17 +350,27 @@
     const byDate = [...EVENT_LIST].sort((a, b) => a.date.localeCompare(b.date));
     id = (byDate.find(e => e.date >= today) || byDate[byDate.length - 1]).id;
   }
-  for (const f of ["event", "timetable", "profiles", "images"])
-    document.write(`<script src="events/${id}/${f}.js"><\/script>`);
+  window.EVENT_DIR = `events/${id}/`;
+  document.write(`<script src="${EVENT_DIR}event.js"><\/script>`);
 })();
 </script>
 <script>
-if (typeof EVENT === "undefined" || typeof TIMETABLE === "undefined") {
+// event.js の files に書かれたファイルだけ読む(タイムテーブル未発表のイベントは timetable を持たない)
+if (typeof EVENT !== "undefined")
+  for (const f of EVENT.files || ["timetable", "profiles", "images"])
+    document.write(`<script src="${EVENT_DIR}${f}.js"><\/script>`);
+</script>
+<script>
+if (typeof EVENT === "undefined") {
   document.body.innerHTML = '<p style="padding:24px;font:16px sans-serif">イベントが見つかりません。<a href="./">トップへ</a></p>';
   throw new Error("event not found");
 }
+// タイムテーブル未発表なら空。会場は EVENT.venues、出演者は EVENT.lineup から出す
+if (typeof TIMETABLE === "undefined") window.TIMETABLE = {};
+const HAS_TT = Object.values(TIMETABLE).some(l => l.length);
 document.title = `${EVENT.title} 会場マップ`;
 document.getElementById("ev-title").textContent = `${EVENT.title} 会場マップ`;
+if (EVENT_LIST.length > 1) document.getElementById("ev-title").classList.add("switch");
 document.getElementById("pk-credit").textContent = EVENT.imageCredit || "公式サイト";
 document.getElementById("pk-credit").href = EVENT.site || "#";
 const SHARE_BASE = location.origin + location.pathname + `?e=${EVENT.id}`;
@@ -368,12 +380,13 @@ const VENUES = (() => {
   const byAlias = new Map();
   for (const v of VENUE_DB) for (const a of [v.name, ...(v.aliases || [])]) byAlias.set(vnorm(a), v);
   const groups = new Map(), unknown = [];
-  for (const key of Object.keys(TIMETABLE)) {
+  const keys = [...new Set([...Object.keys(TIMETABLE), ...(EVENT.venues || [])])];
+  for (const key of keys) {
     const ex = (EVENT.extraVenues || []).find(v => v.name === key);
     const v = ex || byAlias.get(vnorm(key));
     if (!v) { unknown.push(key); continue; }
     const g = (ex ? "extra:" + key : v.bldg || v.id);
-    if (!groups.has(g)) groups.set(g, { names: [], full: [], addr: v.addr.replace(/^東京都/, ""), lat: v.lat, lon: v.lon, approx: !!v.approx });
+    if (!groups.has(g)) groups.set(g, { names: [], full: [], addr: v.addr.replace(/^(東京都|大阪府|京都府)/, ""), lat: v.lat, lon: v.lon, approx: !!v.approx });
     groups.get(g).names.push(key); groups.get(g).full.push(v.name || key);
   }
   if (unknown.length) setTimeout(() => toast(`地図に出せない会場: ${unknown.join("、")}`), 500);
@@ -478,8 +491,10 @@ function refreshPins() {
 }
 
 // ---- 現在時刻(当日の何分か)。デバッグ時は設定時刻から実時間で進む ----
-const FEST_DATE = EVENT.date;
-const DATE_SHORT = FEST_DATE.slice(5).replace(/^0/, "").replace("-0", "/").replace("-", "/");
+const FEST_DATES = EVENT.dates || [EVENT.date];
+const FEST_DATE = FEST_DATES[0];
+const shortDate = d => d.slice(5).replace(/^0/, "").replace("-0", "/").replace("-", "/");
+const DATE_SHORT = FEST_DATES.map(shortDate).join("・");
 const COMEDY = EVENT.comedyLabel || "芸人";
 const DBG_KEY = `${EVENT.storageKey || EVENT.id}-debug-time`;
 let dbg = null; // { base: 分, at: 設定した実時刻ms }
@@ -495,7 +510,7 @@ function saveDbg() {
 function nowMin() {
   if (dbg) return dbg.base + (Date.now() - dbg.at) / 60000;
   const j = new Date(Date.now() + 9 * 3600e3); // JST
-  if (j.toISOString().slice(0, 10) !== FEST_DATE) return null;
+  if (!FEST_DATES.includes(j.toISOString().slice(0, 10))) return null;
   return j.getUTCHours() * 60 + j.getUTCMinutes() + j.getUTCSeconds() / 60;
 }
 const fmtMin = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(Math.floor(m % 60)).padStart(2, "0")}`;
@@ -675,7 +690,8 @@ function centerOn(pt, minZoom = 17.3) {
 }
 function fitAll() {
   map.fitBounds(L.latLngBounds(VENUES.map(v => [v.lat, v.lon])),
-    { paddingTopLeft: [40, 64], paddingBottomRight: [110, 64], animate: false });
+    // 会場が狭い範囲に集まっていても拡大しすぎない(17.5 ≒ 数百m四方)
+    { paddingTopLeft: [40, 64], paddingBottomRight: [110, 64], maxZoom: 17.5, animate: false });
 }
 
 // ---- ボトムシート ----
@@ -758,6 +774,7 @@ function mediaUrls(name) {
 // ルートの隙間(10分以上)を空き時間とする
 function freeWindows() {
   const all = Object.values(TIMETABLE).flat().filter(a => !a.ev);
+  if (!all.length) return [];
   const dayS = Math.min(...all.map(a => toMin(a.s))), dayE = Math.max(...all.map(a => toMin(a.e)));
   const ws = [];
   let cur = dayS, prev = null;
@@ -770,7 +787,8 @@ function freeWindows() {
 }
 function showFree() {
   let html = "";
-  if (!ROUTE.length) html += `<div class="missed">ルートが空なので、終日が空き時間です。会場や「見たい一覧」で「＋ ルート」を押すと、その隙間だけを出します。</div>`;
+  if (!HAS_TT) html += `<div class="missed">タイムテーブルが発表されたら、ルートの隙間に見られるアクトをここに出します。</div>`;
+  else if (!ROUTE.length) html += `<div class="missed">ルートが空なので、終日が空き時間です。会場や「見たい一覧」で「＋ ルート」を押すと、その隙間だけを出します。</div>`;
   for (const w of freeWindows()) {
     const { prev, next } = w;
     const pv = prev && pins[venueToPin[prev.venue]], nv = next && pins[venueToPin[next.venue]];
@@ -806,7 +824,8 @@ function showVenue(pin, tab, focus = true) {
     const cur = t != null && (TIMETABLE[m] || []).find(a => toMin(a.s) <= t && t < toMin(a.e));
     return `<button type="button" data-tab="${j}" class="${j === k ? "on" : ""}">${esc(m)}${cur ? `<span class="nw">● ${esc(cur.n)}</span>` : ""}</button>`;
   }).join("") + `</div>`;
-  html += (TIMETABLE[n] || []).map(a => actRow(n, a)).join("");
+  html += (TIMETABLE[n] || []).map(a => actRow(n, a)).join("") ||
+    `<div class="missed">${HAS_TT ? "この会場の出演はありません" : "タイムテーブルはまだ発表されていません"}</div>`;
   const full = pin.v.full[k];
   openSheet(names.join(" / "), `${full !== n ? full + "・" : ""}${pin.v.addr}${pin.v.approx ? "(位置は概算)" : ""}`, html,
     () => redraw(() => showVenue(pin, null, false)), { color: pin.color, focus });
@@ -840,8 +859,10 @@ function showRouteList() {
   for (const [venue, acts] of Object.entries(TIMETABLE))
     for (const a of acts) if (WANT[a.n] && WANT[a.n] <= 4 && !names.has(a.n)) missed.push(`${a.n}(${venue} ${a.s})`);
   const absent = Object.keys(WANT).filter(n => !Object.values(TIMETABLE).some(l => l.some(a => a.n === n)));
+  const pending = absent.filter(n => LINEUP_ONLY.has(n)), gone = absent.filter(n => !LINEUP_ONLY.has(n));
   if (missed.length) html += `<div class="missed">見たいけどルート外: ${esc(missed.join("、"))}</div>`;
-  if (absent.length) html += `<div class="missed">タイムテーブルに無い: ${esc(absent.join("、"))}</div>`;
+  if (pending.length) html += `<div class="missed">見たいけど時間未発表: ${esc(pending.join("、"))}</div>`;
+  if (gone.length) html += `<div class="missed">タイムテーブルに無い: ${esc(gone.join("、"))}</div>`;
   html += shareHtml();
   openSheet("巡回ルート", "タップでその会場へ移動・✎で時間とメモを変更", html, () => redraw(showRouteList), { focus: true });
 }
@@ -871,14 +892,24 @@ function wantResults() {
       if (q ? norm(a.n).includes(q) : WANT[a.n]) rows.push({ venue, a });
     }
   rows.sort((x, y) => x.a.s.localeCompare(y.a.s) || (WANT[x.a.n] || 9) - (WANT[y.a.n] || 9));
+  // タイムテーブルに無い発表済みの出演者(時間未発表)は後ろに
+  for (const x of ARTISTS) if (!x.slots.length && (q ? norm(x.n).includes(q) : WANT[x.n])) rows.push({ venue: "", a: { n: x.n, pending: 1, day: x.day } });
   if (!rows.length) return `<div class="missed">${q ? "見つかりません" : "まだありません。上の欄でバンド名を検索して、優先度(☆)を付けてください。会場をタップしても付けられます。"}</div>`;
-  return rows.slice(0, 80).map(({ venue, a }) => actRow(venue, a, venue)).join("");
+  return rows.slice(0, 80).map(({ venue, a }) => a.pending ? pendingRow(a) : actRow(venue, a, venue)).join("");
+}
+// 時間未発表の出演者の行(優先度だけ付けられる)
+function pendingRow(a) {
+  const p = WANT[a.n] || "";
+  const opts = [`<option value="">☆ 見たい?</option>`].concat(
+    Object.entries(PRIORITY_LABEL).map(([k, l]) => `<option value="${k}"${+k === +p ? " selected" : ""}>${l}</option>`)).join("");
+  return `<div class="row"><span class="t">${a.day ? esc(a.day) + "<br>" : ""}時間未発表${thumbHtml(a.n)}</span>` +
+    `<span class="n">${esc(a.n)}<span class="ctl"><select class="pri${p ? " b" + p : ""}" data-n="${esc(a.n)}" aria-label="優先度">${opts}</select></span>${profHtml(a.n)}</span></div>`;
 }
 function showWantList() {
   const html = `<div class="dbg" style="padding-bottom:0"><button class="go" type="button" data-picker="1" style="width:100%">写真の一覧から選ぶ</button></div>` +
-    `<div class="search"><input type="search" id="want-q" placeholder="バンド名で検索(全${Object.values(TIMETABLE).flat().length}組)" value="${esc(wantQuery)}" autocomplete="off"></div>` +
+    `<div class="search"><input type="search" id="want-q" placeholder="バンド名で検索(全${ARTISTS.length}組)" value="${esc(wantQuery)}" autocomplete="off"></div>` +
     `<div id="want-res">${wantResults()}</div>` + shareHtml();
-  openSheet("見たい一覧(時間順)", "☆で優先度、＋ ルートで巡回ルートに追加。青背景 = ルートに入っているもの", html,
+  openSheet("見たい一覧(時間順)", HAS_TT ? "☆で優先度、＋ ルートで巡回ルートに追加。青背景 = ルートに入っているもの" : "タイムテーブル未発表。☆で優先度を付けておくと、発表後にルートを組めます", html,
     () => { const el = document.getElementById("want-res"); if (el) redraw(() => el.innerHTML = wantResults()); }, { focus: true });
 }
 
@@ -892,8 +923,14 @@ const ARTISTS = (() => {
     m.get(a.n).slots.push({ venue, s: a.s, e: a.e });
   }
   for (const x of m.values()) x.slots.sort((p, q) => p.s.localeCompare(q.s));
+  // 発表済みでタイムテーブルに無い出演者。lineup は "名前" か { n: "名前", day: "4/10" }
+  for (const it of EVENT.lineup || []) {
+    const n = typeof it === "string" ? it : it.n;
+    if (!m.has(n)) m.set(n, { n, c: false, slots: [], day: typeof it === "string" ? "" : it.day || "" });
+  }
   return [...m.values()];
 })();
+const LINEUP_ONLY = new Set(ARTISTS.filter(x => !x.slots.length).map(x => x.n));
 const picker = document.getElementById("picker"), pkGrid = document.getElementById("pk-grid");
 let pkFilter = "all", pkOrder = "time", pkQuery = "";
 function cardHtml(x) {
@@ -904,14 +941,16 @@ function cardHtml(x) {
   return `<div class="card${p ? " sel" : ""}" data-n="${esc(x.n)}">` +
     `<button type="button" class="ph" aria-pressed="${p ? "true" : "false"}" aria-label="${esc(x.n)}">${ph}</button>` +
     `<div class="nm">${esc(x.n)}</div>` +
-    `<div class="tv">${x.c ? `<span class="cm">${esc(COMEDY)}</span> ` : ""}${x.slots.map(t => `${t.s} ${esc(t.venue)}`).join("<br>")}</div>` +
+    `<div class="tv">${x.c ? `<span class="cm">${esc(COMEDY)}</span> ` : ""}${x.slots.length ? x.slots.map(t => `${t.s} ${esc(t.venue)}`).join("<br>") : `${x.day ? esc(x.day) + " " : ""}時間未発表`}</div>` +
     (x.c ? "" : `<div class="lk"><a class="sp" href="${mediaUrls(x.n).sp}" target="_blank" rel="noopener">Spotify</a><a class="yt" href="${mediaUrls(x.n).yt}" target="_blank" rel="noopener">YouTube</a></div>`) +
     (p ? `<select class="pri b${p}" data-n="${esc(x.n)}" aria-label="優先度"><option value="0">外す</option>${opts}</select>` : "") + `</div>`;
 }
 function renderPicker() {
   const q = norm(pkQuery);
   let list = ARTISTS.filter(x => (pkFilter === "all" || WANT[x.n]) && (!q || norm(x.n).includes(q)));
-  list.sort(pkOrder === "time" ? (a, b) => a.slots[0].s.localeCompare(b.slots[0].s) || a.n.localeCompare(b.n, "ja")
+  // 時間順: 時間未発表は後ろ(その中は発表順のまま)
+  const st = x => x.slots.length ? x.slots[0].s : "99";
+  list.sort(pkOrder === "time" ? (a, b) => st(a).localeCompare(st(b)) || (a.slots.length ? a.n.localeCompare(b.n, "ja") : 0)
                                : (a, b) => a.n.localeCompare(b.n, "ja"));
   pkGrid.innerHTML = list.length ? list.map(cardHtml).join("")
     : `<div class="pk-empty">${pkFilter === "sel" && !q ? "まだ選んでいません。「全員」から写真をタップして選んでください。" : "見つかりません"}</div>`;
@@ -999,7 +1038,8 @@ async function importFromHash() {
   return true;
 }
 function showHelp() {
-  openSheet("使い方", `${EVENT.title} (${EVENT.dateLabel || EVENT.date}) 非公式の会場マップ`, `<div class="dbg">
+  openSheet("使い方", `${EVENT.title} (${EVENT.dateLabel || EVENT.date}) 非公式の会場マップ`, (HAS_TT ? "" :
+    `<div class="missed" style="border:0;color:#c0392b">タイムテーブルはまだ発表されていません。いまは会場の場所と、発表済みの出演者(${ARTISTS.length}組)だけです。見たいバンドを選んでおけば、発表後にルートを組めます。</div>`) + `<div class="dbg">
     <p style="color:inherit;font-size:13px;line-height:1.7;margin:0">
     ・地図の会場をタップ → その会場の出演表<br>
     ・まず「見たいバンドを選ぶ」で、出演者の写真をタップして見たいバンドを選ぶ(優先度はあとで変えられます)<br>
@@ -1014,8 +1054,8 @@ function showHelp() {
 function eventListHtml() {
   if (EVENT_LIST.length < 2) return "";
   const list = [...EVENT_LIST].sort((a, b) => b.date.localeCompare(a.date));
-  return `<div class="dbg share"><div style="font-weight:800;margin-bottom:6px">ほかのイベント</div>` +
-    list.map(e => `<a class="ev-link${e.id === EVENT.id ? " cur" : ""}" href="${location.pathname}?e=${e.id}">${esc(e.title)} <small>${e.date}</small></a>`).join("") + `</div>`;
+  return `<div class="dbg share"><div style="font-weight:800;margin-bottom:6px">イベント</div>` +
+    list.map(e => `<a class="ev-link${e.id === EVENT.id ? " cur" : ""}" href="${location.pathname}?e=${e.id}">${esc(e.title)} <small>${esc(e.dateLabel || e.date)}${e.area ? "・" + esc(e.area) : ""}</small></a>`).join("") + `</div>`;
 }
 sheetBody.addEventListener("click", e => {
   const go = e.target.closest(".go-btn");
@@ -1130,6 +1170,9 @@ setInterval(refreshLive, 20000);
 fitAll();
 importFromHash().then(imported => { if (!imported && !hadPlan && !location.hash) showHelp(); });
 document.getElementById("btn-help").addEventListener("click", showHelp);
+document.getElementById("ev-title").addEventListener("click", () => {
+  if (EVENT_LIST.length > 1) openSheet("イベントを選ぶ", "タップでそのイベントの地図に切り替え", eventListHtml());
+});
 if (location.hash === "#route") showRouteList();
 if (location.hash === "#free") showFree();
 if (location.hash.startsWith("#venue=")) {

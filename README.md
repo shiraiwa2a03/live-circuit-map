@@ -1,7 +1,7 @@
 # サーキット会場マップ
 
 ライブサーキットを回るための、スマホ向けの静的HTMLマップ(非公式・個人制作)。
-対応イベントは `events/list.js` を参照(最初のイベント: 下北沢にて'26 2026-12-05)
+対応イベントは `events/list.js` を参照(下北沢にて'26・Hyper Luv Pop 2027・SYNCHRONICITY'27)
 
 - 地図: 出典：国土地理院 淡色地図(地理院タイル)。Leaflet で表示
 - タイムテーブル・写真: 各イベントの公式サイトより
@@ -32,7 +32,18 @@ events/<イベントID>/
    - 一致しない会場は、地図を開くと「地図に出せない会場」と表示される
    - 常設の会場は `venues.js` に追加、仮設ステージなどは `event.js` の `extraVenues` に書く
    - 同じ建物の会場は `bldg` を同じ値にすると1つのピンにまとまる
-3. `events/list.js` に追加する
+3. `events/list.js` に追加する(`area`・`dateLabel` はイベントを選ぶ画面に出る)
+
+### タイムテーブル未発表のイベント
+
+`event.js` だけで地図と出演者を出せる(例: `events/hyperluvpop27/event.js`)。
+
+- `files: []` … 読み込む追加ファイル。省略時は `["timetable", "profiles", "images"]`
+- `venues: [...]` … 会場名(台帳の `name`/`aliases` と照合)。タイムテーブルが無くてもピンを出す
+- `lineup: [...]` … 発表済みの出演者。`"名前"` か `{ n: "名前", day: "4/10" }`。「時間未発表」として選べる
+- `dates: [...]` … 複数日開催のとき。「今/次」はどの日でも表示(日ごとのタイムテーブルは未対応)
+
+タイムテーブルが出たら `timetable.js` を作り、`files` に `"timetable"` を足す。
 4. 公式サイトに写真が無い出演者は、`images.js` に `"名前": "https://..."` と画像の URL をそのまま書ける
 
 座標は国土地理院のジオコーダ(`https://msearch.gsi.go.jp/address-search/AddressSearch?q=住所`)で住所から取得できます。
