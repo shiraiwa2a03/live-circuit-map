@@ -308,7 +308,7 @@
 </div>
 <button id="btn-geo" type="button" aria-label="現在地">◎</button>
 <div id="toast"></div>
-<div id="attr">出典：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院 淡色地図</a></div>
+<div id="attr">出典：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院 淡色地図</a>・経路 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div>
 <section id="picker" aria-hidden="true">
   <div id="pk-head">
     <div class="pk-top"><b>アーティストから選ぶ</b><button id="pk-close" type="button" aria-label="閉じる">×</button></div>
@@ -337,6 +337,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="venues.js"></script>
+<script src="walks.js"></script>
 <script src="events/list.js"></script>
 <script>
 // ?e=イベントID のデータを読み込む。省略時は、これからのイベントで一番近いもの(無ければ一番新しいもの)
@@ -393,8 +394,37 @@ const VENUES = (() => {
   return [...groups.values()];
 })();
 
-// 2会場間の徒歩目安(直線距離×1.3 / 分速75m)
+// 2会場間の徒歩経路(walks.js に前もって計算したもの)。a から b への向きで返す
+function decodePolyline(str) {
+  const pts = []; let i = 0, lat = 0, lon = 0;
+  while (i < str.length) {
+    for (const k of [0, 1]) {
+      let sh = 0, r = 0, b;
+      do { b = str.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32);
+      const d = r & 1 ? ~(r >> 1) : r >> 1;
+      if (k) lon += d; else lat += d;
+    }
+    pts.push([lat / 1e5, lon / 1e5]);
+  }
+  return pts;
+}
+const walkCache = new Map();
+function walkPath(a, b) {
+  const ka = `${a.lat},${a.lon}`, kb = `${b.lat},${b.lon}`;
+  if (ka === kb) return null;
+  const k = [ka, kb].sort().join("|");
+  if (!walkCache.has(k)) {
+    const w = typeof WALKS !== "undefined" && WALKS[k];
+    walkCache.set(k, w ? { d: w.d, pts: decodePolyline(w.p) } : null);
+  }
+  const w = walkCache.get(k);
+  if (!w) return null;
+  return k.startsWith(ka + "|") ? w : { d: w.d, pts: [...w.pts].reverse() };
+}
+// 2会場間の徒歩目安(道なりの距離 / 分速75m。経路が無ければ直線距離×1.3)
 function walkMin(a, b) {
+  const w = walkPath(a, b);
+  if (w) return Math.max(1, Math.round(w.d / 75));
   const dy = (a.lat - b.lat) * 111000, dx = (a.lon - b.lon) * 111000 * Math.cos(a.lat * Math.PI / 180);
   return Math.max(1, Math.round(Math.hypot(dx, dy) * 1.3 / 75));
 }
@@ -463,8 +493,8 @@ const pins = VENUES.map((v, i) => {
 const routePath = document.createElementNS(SVGNS, "polyline");
 routePath.setAttribute("fill", "none");
 routePath.setAttribute("stroke", "var(--route)");
-routePath.setAttribute("stroke-width", "3");
-routePath.setAttribute("stroke-opacity", ".4");
+routePath.setAttribute("stroke-width", "4");
+routePath.setAttribute("stroke-opacity", ".55");
 routePath.setAttribute("stroke-linejoin", "round");
 routePath.setAttribute("stroke-linecap", "round");
 svg.insertBefore(routePath, svg.firstChild);
@@ -672,7 +702,16 @@ function layoutLabels() {
     meAcc.style.width = meAcc.style.height = `${2 * r}px`;
     meAcc.style.transform = `translate3d(${q.x - r}px,${q.y - r}px,0)`;
   }
-  routePath.setAttribute("points", showRoute ? routePins.map(i => `${pts[i].x},${pts[i].y}`).join(" ") : "");
+  // ルート線: 会場間は道なりの経路(無ければ直線)
+  const line = [];
+  if (showRoute) routePins.forEach((pi, k) => {
+    if (k) {
+      const w = walkPath(pins[routePins[k - 1]], pins[pi]);
+      if (w) for (const [la, lo] of w.pts) { const q = toScreen(la, lo); line.push(`${q.x},${q.y}`); }
+    }
+    line.push(`${pts[pi].x},${pts[pi].y}`);
+  });
+  routePath.setAttribute("points", line.join(" "));
 }
 
 let raf = 0;
